@@ -6,6 +6,10 @@ import { google } from "@ai-sdk/google";
 import { generateObject } from "ai";
 
 export async function getInterviewsByUserId(userId: string): Promise<Interview[] | null> {
+
+    // Guard against undefined userId to avoid Firestore error
+    if (!userId) return [];
+
     const interviews = await db
         .collection("interviews")
         .where("userId", "==", userId)
@@ -23,13 +27,25 @@ export async function getLatestInterviews(params: GetLatestInterviewsParams): Pr
 
     const { userId, limit = 20 } = params;
 
-    const interviews = await db
+    // Build query and only apply the != filter if userId is provided
+    let query: FirebaseFirestore.Query = db
         .collection("interviews")
         .orderBy("createdAt", "desc")
-        .where("finalized", "==", true)
-        .where("userId", "!=", userId)
-        .limit(limit)
-        .get();
+        .where("finalized", "==", true);
+
+    if (userId) {
+        query = query.where("userId", "!=", userId);
+    }
+
+    const interviews = await query.limit(limit).get();
+
+    // const interviews = await db
+    //     .collection("interviews")
+    //     .orderBy("createdAt", "desc")
+    //     .where("finalized", "==", true)
+    //     .where("userId", "!=", userId)
+    //     .limit(limit)
+    //     .get();
 
     return interviews.docs.map((doc) => ({
         id: doc.id,
